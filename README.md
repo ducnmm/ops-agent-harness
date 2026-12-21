@@ -192,7 +192,8 @@ ops-agent-harness/
 
 ## Documentation & Deliverables
 
-- **Full Architecture & Design Report:** [`docs/ARCHITECTURE_REPORT.md`](docs/ARCHITECTURE_REPORT.md) (User Stories, Sequence & ER diagrams, RAG, Tech Stack, all Environment Variables, Limitations & Future Improvements)
+- **Presentation Deck (Canva Public View-Only):** [Ops Agent Harness — Architecture & Technical Report](https://www.canva.com/design/DAHeXXUCfu8/OOHHkYmmdgX90pqP8Zd-mQ/view)
+- **Full Architecture & Design Report (Markdown):** [`docs/ARCHITECTURE_REPORT.md`](docs/ARCHITECTURE_REPORT.md) (User Stories, Sequence & ER diagrams, RAG, Tech Stack, all Environment Variables, Limitations & Future Improvements)
 - **Postman Collection (v2.1):** [`docs/postman_collection.json`](docs/postman_collection.json)
 - **Environment Template:** [`.env.example`](.env.example)
 - **Mock Dataset (Public HuggingFace):** [ducnmm/ops-agent-harness-mock-dataset](https://huggingface.co/datasets/ducnmm/ops-agent-harness-mock-dataset) (mirrored in [`dataset/`](dataset/): `knowledge_base.jsonl`, `services.jsonl`, `eval_scenarios.jsonl`, and [`dataset/README.md`](dataset/README.md))

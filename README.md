@@ -195,4 +195,4 @@ ops-agent-harness/
 - **Full Architecture & Design Report:** [`docs/ARCHITECTURE_REPORT.md`](docs/ARCHITECTURE_REPORT.md) (User Stories, Sequence & ER diagrams, RAG, Tech Stack, all Environment Variables, Limitations & Future Improvements)
 - **Postman Collection (v2.1):** [`docs/postman_collection.json`](docs/postman_collection.json)
 - **Environment Template:** [`.env.example`](.env.example)
-- **Mock Dataset (HuggingFace-ready):** [`dataset/`](dataset/) (`knowledge_base.jsonl`, `services.jsonl`, `eval_scenarios.jsonl`, and [`dataset/README.md`](dataset/README.md))
+- **Mock Dataset (Public HuggingFace):** [ducnmm/ops-agent-harness-mock-dataset](https://huggingface.co/datasets/ducnmm/ops-agent-harness-mock-dataset) (mirrored in [`dataset/`](dataset/): `knowledge_base.jsonl`, `services.jsonl`, `eval_scenarios.jsonl`, and [`dataset/README.md`](dataset/README.md))

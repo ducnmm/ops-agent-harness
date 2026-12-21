@@ -1,0 +1,261 @@
+{
+  "info": {
+    "_postman_id": "a7e9b5c4-4c61-4d9f-9f88-20261221ops01",
+    "name": "Ops Agent Harness API",
+    "description": "End-to-end Postman v2.1 collection for the Operations Assistant Agent Harness (FastAPI). Automatically captures `run_id`, `approval_id`, and `reject_run_id` via Postman test scripts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "run_id", "value": "" },
+    { "key": "approval_id", "value": "" },
+    { "key": "reject_run_id", "value": "" },
+    { "key": "reject_approval_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. System",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health"
+          }
+        },
+        {
+          "name": "List Registered Tools & Schemas",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tools"
+          }
+        },
+        {
+          "name": "List Mock Services",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/services"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Happy Path & Approval Flow",
+      "item": [
+        {
+          "name": "Run Read-Only Diagnosis (auth-service -> 201 COMPLETED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"Check auth-service status and summarize whether any action is needed.\"\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Start P1 Outage Triage (payment-api -> 202 WAITING_APPROVAL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202 WAITING_APPROVAL', function () { pm.response.to.have.status(202); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('run_id', data.run.id);",
+                  "if (data.pending_approval) { pm.collectionVariables.set('approval_id', data.pending_approval.id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"Investigate payment-api 503 outage, check the internal runbook, and create a P1 incident if warranted.\",\n  \"max_steps\": 8,\n  \"max_duration_sec\": 30\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Inspect Paused Run & Pending Approval",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/runs/{{run_id}}"
+          }
+        },
+        {
+          "name": "Approve Incident Creation & Resume Run (200 COMPLETED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approval_id\": \"{{approval_id}}\",\n  \"decided_by\": \"oncall-sre\",\n  \"note\": \"Confirmed P1 customer checkout impact\"\n}"
+            },
+            "url": "{{base_url}}/runs/{{run_id}}/approve"
+          }
+        },
+        {
+          "name": "Verify Idempotency (Re-Approve -> 409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Duplicate approval rejected with 409', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approval_id\": \"{{approval_id}}\",\n  \"decided_by\": \"oncall-sre\"\n}"
+            },
+            "url": "{{base_url}}/runs/{{run_id}}/approve"
+          }
+        },
+        {
+          "name": "Get Structured Execution Trace",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/runs/{{run_id}}/trace"
+          }
+        },
+        {
+          "name": "List Created Incidents",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/incidents"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Rejection Flow",
+      "item": [
+        {
+          "name": "Start Redis Escalation (202 WAITING_APPROVAL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('reject_run_id', data.run.id);",
+                  "if (data.pending_approval) { pm.collectionVariables.set('reject_approval_id', data.pending_approval.id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"Check redis-cache memory issues using runbooks and open an appropriate incident.\"\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Reject Pending Incident (200 REJECTED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approval_id\": \"{{reject_approval_id}}\",\n  \"decided_by\": \"ops-lead\",\n  \"note\": \"Mitigated manually via cache flush\"\n}"
+            },
+            "url": "{{base_url}}/runs/{{reject_run_id}}/reject"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Failure, Retry & Loop-Guard Scenarios",
+      "item": [
+        {
+          "name": "Transient Tool Error Recovery (fraud-engine)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"Check fraud-engine latency status and recommend mitigation steps from the knowledge base.\"\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Persistent Tool Timeout Handling (telemetry-collector)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"Check telemetry-collector status and find disk pressure mitigation steps.\"\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Unknown Service Permanent Error (no retry)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"Check status of nonexistent-service and report findings.\"\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Malformed LLM Output Fail-Closed (FAILED_MALFORMED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"[TEST_MALFORMED] Diagnose checkout-gateway outage.\"\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Max Steps Guard (FAILED_MAX_STEPS)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"[TEST_LOOP] Continuously inspect payment-api until healthy.\",\n  \"max_steps\": 3\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        },
+        {
+          "name": "Duplicate Tool-Call Loop Detector (FAILED_LOOP_DETECTED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objective\": \"[TEST_DUPLICATE_LOOP] Repeatedly check payment-api.\"\n}"
+            },
+            "url": "{{base_url}}/runs"
+          }
+        }
+      ]
+    }
+  ]
+}
